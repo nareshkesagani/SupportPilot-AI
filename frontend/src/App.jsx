@@ -1,122 +1,242 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+
+import { useState } from "react";
+import "./App.css";
+import { loginUser } from "./api/client";
+import CustomerPortal from "./pages/CustomerPortal";
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [role, setRole] = useState("customer");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
+  const [loggedInUser, setLoggedInUser] = useState(() => {
+    const savedUser = localStorage.getItem("supportpilot_user");
+    return savedUser ? JSON.parse(savedUser) : null;
+  });
+
+  const handleLogin = async (event) => {
+    event.preventDefault();
+
+    setError("");
+    setLoading(true);
+
+    try {
+      const response = await loginUser({
+        email: email.trim(),
+        password,
+        role,
+      });
+
+      localStorage.setItem("supportpilot_token", response.access_token);
+      localStorage.setItem(
+        "supportpilot_user",
+        JSON.stringify(response.user)
+      );
+
+      setLoggedInUser(response.user);
+      setPassword("");
+    } catch (err) {
+      setError(err.message || "Unable to sign in. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("supportpilot_token");
+    localStorage.removeItem("supportpilot_user");
+
+    setLoggedInUser(null);
+    setEmail("");
+    setPassword("");
+    setRole("customer");
+    setError("");
+  };
+
+  // CUSTOMER PORTAL
+  if (loggedInUser?.role === "customer") {
+    return (
+      <>
+        <CustomerPortal />
+
         <button
           type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+          onClick={handleLogout}
+          style={{
+            position: "fixed",
+            top: "20px",
+            right: "6%",
+            zIndex: 1000,
+            padding: "10px 18px",
+            border: "1px solid #e1e6ef",
+            borderRadius: "10px",
+            background: "#ffffff",
+            color: "#34415a",
+            fontWeight: 700,
+            cursor: "pointer",
+            boxShadow: "0 3px 12px rgba(30, 50, 90, 0.08)",
+          }}
         >
-          Count is {count}
+          Sign out
         </button>
+      </>
+    );
+  }
+
+  // TEMPORARY STAFF WORKSPACE
+  if (loggedInUser) {
+    const dashboardName =
+      loggedInUser.role === "support_team"
+        ? "Support Team Console"
+        : "Support Lead Console";
+
+    return (
+      <div className="app-container">
+        <section className="login-card">
+          <div className="brand-section">
+            <div className="brand-icon">S</div>
+            <h1>SupportPilot <span>AI</span></h1>
+            <p>Your support, made smarter.</p>
+          </div>
+
+          <div className="welcome-section">
+            <h2>Welcome, {loggedInUser.name}!</h2>
+            <p>You have successfully signed in.</p>
+          </div>
+
+          <div className="form-group">
+            <label>Your workspace</label>
+            <h2>{dashboardName}</h2>
+            <p>{loggedInUser.email}</p>
+          </div>
+
+          <button
+            className="login-button"
+            type="button"
+            onClick={handleLogout}
+          >
+            Sign out
+          </button>
+        </section>
+      </div>
+    );
+  }
+
+  // LOGIN SCREEN
+  return (
+    <div className="app-container">
+      <section className="login-card">
+        <div className="brand-section">
+          <div className="brand-icon">S</div>
+          <h1>SupportPilot <span>AI</span></h1>
+          <p>Your support, made smarter.</p>
+        </div>
+
+        <div className="welcome-section">
+          <h2>Welcome back</h2>
+          <p>Sign in to continue to your workspace.</p>
+        </div>
+
+        <form onSubmit={handleLogin}>
+          <label className="field-label">I am signing in as</label>
+
+          <div className="role-options">
+            <button
+              type="button"
+              className={role === "customer" ? "role-option active" : "role-option"}
+              onClick={() => setRole("customer")}
+            >
+              <span>👤</span>
+              Customer
+            </button>
+
+            <button
+              type="button"
+              className={role === "support_team" ? "role-option active" : "role-option"}
+              onClick={() => setRole("support_team")}
+            >
+              <span>🎧</span>
+              Support Team
+            </button>
+
+            <button
+              type="button"
+              className={role === "support_lead" ? "role-option active" : "role-option"}
+              onClick={() => setRole("support_lead")}
+            >
+              <span>🛡️</span>
+              Support Lead
+            </button>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="email">Email address</label>
+            <input
+              id="email"
+              type="email"
+              placeholder="Enter your email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="password">Password</label>
+            <input
+              id="password"
+              type="password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+          </div>
+
+          {error && (
+            <p role="alert" style={{ color: "#dc2626", marginBottom: "12px" }}>
+              {error}
+            </p>
+          )}
+
+          <button
+            className="login-button"
+            type="submit"
+            disabled={loading}
+          >
+            {loading ? "Signing in..." : "Sign in"}
+            {!loading && <span> →</span>}
+          </button>
+        </form>
+
+        <p className="login-footer">
+          Secure access to your customer support workspace.
+        </p>
       </section>
 
-      <div className="ticks"></div>
+      <section className="info-section">
+        <div className="info-content">
+          <span className="eyebrow">AI-POWERED CUSTOMER SUPPORT</span>
+          <h2>Every conversation deserves a better answer.</h2>
+          <p>
+            SupportPilot AI helps support teams manage customer questions,
+            find the right information, and prepare helpful responses with AI.
+          </p>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+          <div className="feature-list">
+            <div><span>✓</span> Smarter ticket management</div>
+            <div><span>✓</span> AI-assisted response drafts</div>
+            <div><span>✓</span> Human approval before sending</div>
+          </div>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
+
+        <div className="info-decoration decoration-one"></div>
+        <div className="info-decoration decoration-two"></div>
       </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+    </div>
+  );
 }
 
-export default App
+export default App;

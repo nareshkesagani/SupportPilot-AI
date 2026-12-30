@@ -43,7 +43,7 @@ def create_ticket(
                     """
                     SELECT order_id
                     FROM orders
-                    WHERE order_id = %s AND customer_id = %s
+                    WHERE id = %s AND customer_id = %s
                     """,
                     (request.order_id.strip(), user_id)
                 )
